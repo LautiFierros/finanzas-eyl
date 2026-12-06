@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es-AR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11141c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Casa">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACPUlEQVR42u3dy23CUBBAUXtEA0RZUgEFpUgKShmpIYtIrMASgpj5nFsBfu9onuPwWY+fp0W6VVgCwSE4BIfgEByCQ3AIDsEhOCQ4BIfgEByCQ3AIDsEhOASHBIfgEByCQ3AIDsEhOASH4JDgEByCQ3AIDsEhOASH4BAcgkOCY7ufy9kiwHFXBh9wbM0MPv5a/WrCBoWPr2+Tgwy3IHA8vveTfQQZfMDx1H7P9DHuhvSZbZ52fzoLx0sGwBwiQcbiKepwHK/d0SE++h8r/7eR7c+XIMP8mDg5dtu8riMkyDBCZuHYf7da+uh2rLx3k5qdL0GG+dF/cqTamB4jJMgwQjrjyLkTDXzUPlbyb0Dp8yXI8CK74Si06HV9lDxWii53uSMmyPDKO0yOHn8fFpofQYYLqY2j2WPpKpdT4Fhp/J6a5EdMkOHq6k2OOW/yTjs/ggwXWwnHwM8e5rzkdMfK8G89SHXEJMLh+3Sy+QgyHDGpcZCRc0HCQvCRFAcZmRfnbTekWOS/RQ0yjJBEOMiosmj+t+LBhq99EhyCQ3AIDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkO6dlh8AGTxtmeTQ3AIDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwqFd5f6lJJofgEByCQ3AIDgkOwSE4BIfgEByCQ3AIDsEhwSE4BIfgEByCQ3AIDsEhOCQ4BIfgEByCQ3AIDsEhOASH4JDgEByCQ3AIDiXsFwkDnR1KtaqvAAAAAElFTkSuQmCC">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Casa</title>
+<style>
+:root{--bg:#11141c;--card:#1b2030;--card2:#232a3e;--txt:#eef1f7;--sub:#8a93a8;--ok:#3ecf8e;--err:#ff6b6b;--acc:#ffbe46}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+ padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 20px);min-height:100vh;user-select:none}
+header{display:flex;align-items:center;justify-content:space-between;margin:0 4px 18px}
+h1{font-size:26px;margin:0;font-weight:700;letter-spacing:-.3px}
+#cfg{background:none;border:0;color:var(--sub);font-size:22px;padding:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{position:relative;background:var(--card);border:0;border-radius:20px;color:var(--txt);padding:22px 14px 18px;min-height:132px;
+ display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;font:inherit;transition:transform .08s,background .2s}
+.btn:active{transform:scale(.96);background:var(--card2)}
+.btn .ic{font-size:38px;line-height:1}
+.btn .nm{font-size:17px;font-weight:600}
+.btn .st{position:absolute;top:14px;right:14px;font-size:13px;color:var(--sub)}
+.btn.run{background:var(--card2)} .btn.run .st::after{content:"";display:inline-block;width:14px;height:14px;border:2px solid var(--acc);border-right-color:transparent;border-radius:50%;animation:g .7s linear infinite}
+.btn.ok{box-shadow:inset 0 0 0 2px var(--ok)} .btn.ok .st{color:var(--ok)}
+.btn.err{box-shadow:inset 0 0 0 2px var(--err)} .btn.err .st{color:var(--err)}
+@keyframes g{to{transform:rotate(360deg)}}
+#msg{margin:16px 4px 0;color:var(--sub);font-size:14px;min-height:20px}
+.panel{background:var(--card);border-radius:18px;padding:18px;margin-top:10px}
+.panel h2{margin:0 0 8px;font-size:18px}
+.panel p{color:var(--sub);margin:6px 0 12px;font-size:14px}
+input{width:100%;padding:14px;border-radius:12px;border:1px solid #333b52;background:#0e1118;color:var(--txt);font:15px ui-monospace,monospace}
+.b2{margin-top:10px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#1b1300;font:600 16px inherit}
+.b3{background:var(--card2);color:var(--txt)}
+.hide{display:none}
+</style></head><body>
+<header><h1>Casa</h1><button id="cfg" aria-label="Ajustes">⚙︎</button></header>
+<div id="app" class="grid"></div>
+<div id="msg"></div>
+
+<div id="vincular" class="panel hide">
+ <h2>Vincular este celular</h2>
+ <p>Pegá el código que te pasaron (o abrí el link de vinculación).</p>
+ <input id="tok" placeholder="código" autocomplete="off" autocapitalize="off" spellcheck="false">
+ <button class="b2" id="guardar">Vincular</button>
+</div>
+
+<div id="ajustes" class="panel hide">
+ <h2>Ajustes</h2>
+ <p id="quien"></p>
+ <p><b>iPhone:</b> si instalaste la app con "Agregar a inicio" y te pide el código, copialo acá y pegalo en la app.</p>
+ <button class="b2 b3" id="copiar">Copiar código</button>
+ <button class="b2 b3" id="refrescar">Actualizar rutinas</button>
+ <button class="b2 b3" id="desvincular">Desvincular este celular</button>
+</div>
+
+<script>
+const API='https://hizmowdizarryobqdmya.supabase.co/functions/v1/casa';
+const $=s=>document.querySelector(s);
+const LS={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
+let token=LS.get('casa_token');
+
+// Vinculación por link: #t=CODIGO (el fragmento no viaja al servidor)
+const h=new URLSearchParams(location.hash.slice(1));
+if(h.get('t')){token=h.get('t').trim();LS.set('casa_token',token);history.replaceState(null,'',location.pathname+location.search);}
+
+async function api(body){
+  const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-casa-token':token},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){throw Object.assign(new Error('Este celular no está vinculado'),{auth:true});}
+  if(!r.ok)throw new Error(j.error||('Error '+r.status));
+  return j;
+}
+const msg=t=>$('#msg').textContent=t||'';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch{}};
+
+function pintar(rutinas){
+  const a=$('#app');a.innerHTML='';
+  rutinas.forEach(r=>{
+    const b=document.createElement('button');b.className='btn';b.dataset.id=r.id;
+    b.innerHTML=`<span class="st"></span><span class="ic">${r.icono||'⚡'}</span><span class="nm"></span>`;
+    b.querySelector('.nm').textContent=r.nombre;
+    b.onclick=()=>correr(r.id,b);a.appendChild(b);
+  });
+}
+
+async function cargar(){
+  const c=LS.get('casa_rutinas');if(c)pintar(JSON.parse(c));
+  try{const {rutinas}=await api({accion:'rutinas'});LS.set('casa_rutinas',JSON.stringify(rutinas));pintar(rutinas);msg('');return rutinas;}
+  catch(e){if(e.auth){mostrarVincular();}else msg(c?'Sin conexión: mostrando rutinas guardadas':e.message);return null;}
+}
+
+async function correr(id,b){
+  if(b&&b.classList.contains('run'))return;
+  b=b||document.querySelector(`.btn[data-id="${id}"]`);
+  const st=b&&b.querySelector('.st');
+  b&&(b.className='btn run',st.textContent='');vib(15);msg('');
+  try{
+    const {comando}=await api({accion:'ejecutar',rutina:id});
+    for(let i=0;i<24;i++){ // hasta ~12 s
+      await sleep(500);
+      const {comando:c}=await api({accion:'estado',id:comando});
+      if(!c)continue;
+      if(c.estado==='ok'){b&&(b.className='btn ok',st.textContent='✓ Hecho');vib([20,40,20]);break;}
+      if(c.estado==='error'){throw new Error(c.error||'Falló la ejecución');}
+      if(c.estado==='vencido'){throw new Error('El ejecutor de casa no respondió (¿PC apagada?)');}
+      if(i===23)throw new Error('El ejecutor de casa no respondió (¿PC apagada?)');
+    }
+  }catch(e){b&&(b.className='btn err',st.textContent='✗');msg(e.message);vib([80,60,80]);if(e.auth)mostrarVincular();}
+  setTimeout(()=>{if(b&&!b.classList.contains('run'))b.className='btn',st.textContent='';},4000);
+}
+
+function mostrarVincular(){$('#vincular').classList.remove('hide');$('#app').classList.add('hide');}
+$('#guardar').onclick=async()=>{token=$('#tok').value.trim();LS.set('casa_token',token);$('#vincular').classList.add('hide');$('#app').classList.remove('hide');await cargar();};
+$('#cfg').onclick=()=>{$('#ajustes').classList.toggle('hide');$('#quien').textContent=token?'Celular vinculado.':'Celular sin vincular.';};
+$('#copiar').onclick=async()=>{try{await navigator.clipboard.writeText(token||'');msg('Código copiado');}catch{prompt('Copiá el código:',token||'');}};
+$('#refrescar').onclick=()=>cargar();
+$('#desvincular').onclick=()=>{if(confirm('¿Desvincular este celular?')){LS.del('casa_token');LS.del('casa_rutinas');token=null;location.reload();}};
+
+(async()=>{
+  if(!token){mostrarVincular();return;}
+  await cargar();
+  // Atajos de voz / accesos directos: ?r=a_comer ejecuta la rutina al abrir
+  const r=new URLSearchParams(location.search).get('r');
+  if(r){history.replaceState(null,'',location.pathname);correr(r);}
+})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body></html>
