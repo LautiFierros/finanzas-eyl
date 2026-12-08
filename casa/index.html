@@ -37,9 +37,18 @@ input{width:100%;padding:14px;border-radius:12px;border:1px solid #333b52;backgr
 .b2{margin-top:10px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#1b1300;font:600 16px inherit}
 .b3{background:var(--card2);color:var(--txt)}
 .hide{display:none}
+#voz{margin-top:14px;display:flex;gap:10px;align-items:center}
+#mic{flex:0 0 auto;width:72px;height:72px;border-radius:50%;border:0;background:var(--acc);color:#1b1300;font-size:30px;transition:transform .1s}
+#mic:active{transform:scale(.94)} #mic.on{background:var(--err);color:#fff;animation:p 1.1s ease-in-out infinite}
+@keyframes p{50%{box-shadow:0 0 0 12px rgba(255,107,107,.18)}}
+#vtxt{flex:1;background:var(--card);border-radius:16px;padding:14px 16px;min-height:72px;display:flex;align-items:center;color:var(--sub);font-size:15px}
+#vtxt.ok{color:var(--ok)} #vtxt.err{color:var(--err)} #vtxt.run{color:var(--txt)}
+#escribir{display:flex;gap:8px;margin-top:10px} #escribir input{flex:1} #escribir button{width:auto;margin:0;padding:0 18px}
 </style></head><body>
 <header><h1>Casa</h1><button id="cfg" aria-label="Ajustes">⚙︎</button></header>
 <div id="app" class="grid"></div>
+<div id="voz" class="hide"><button id="mic" aria-label="Hablar">🎤</button><div id="vtxt">Tocá el micrófono y decí, por ejemplo: «apagá todo y prendé el velador en rojo»</div></div>
+<form id="escribir" class="hide"><input id="ctxt" placeholder="o escribí un comando" autocomplete="off"><button class="b2">Ir</button></form>
 <div id="msg"></div>
 
 <div id="vincular" class="panel hide">
@@ -115,8 +124,43 @@ async function correr(id,b){
   setTimeout(()=>{if(b&&!b.classList.contains('run'))b.className='btn',st.textContent='';},4000);
 }
 
-function mostrarVincular(){$('#vincular').classList.remove('hide');$('#app').classList.add('hide');}
-$('#guardar').onclick=async()=>{token=$('#tok').value.trim();LS.set('casa_token',token);$('#vincular').classList.add('hide');$('#app').classList.remove('hide');await cargar();};
+// ---------- Voz ----------
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const vt=(t,c)=>{const e=$('#vtxt');e.textContent=t;e.className=c||'';};
+let rec=null;
+function escuchar(){
+  if(!SR){vt('Este navegador no reconoce voz: escribí el comando abajo','err');return;}
+  if(rec){rec.stop();return;}
+  rec=new SR();rec.lang='es-AR';rec.interimResults=true;rec.maxAlternatives=1;
+  let final='';
+  rec.onstart=()=>{$('#mic').classList.add('on');vt('Escuchando…','run');vib(15);};
+  rec.onresult=e=>{let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)final=t;}vt('«'+t+'»','run');};
+  rec.onerror=e=>{vt(e.error==='not-allowed'?'Dale permiso al micrófono (candado de la barra → Micrófono)':e.error==='no-speech'?'No escuché nada. Probá de nuevo':'Error de micrófono: '+e.error,'err');};
+  rec.onend=()=>{$('#mic').classList.remove('on');rec=null;if(final)comandoVoz(final);};
+  try{rec.start();}catch(e){rec=null;vt('Tocá el micrófono para hablar','');}
+}
+async function comandoVoz(texto){
+  vt('«'+texto+'» …','run');msg('');
+  try{
+    const j=await api({accion:'voz',texto});
+    const extra=j.avisos&&j.avisos.length?' ('+j.avisos.join('; ')+')':'';
+    vt(j.entendido+'…'+extra,'run');
+    for(let i=0;i<24;i++){
+      await sleep(500);
+      const {comando:c}=await api({accion:'estado',id:j.comando});
+      if(!c)continue;
+      if(c.estado==='ok'){vt('✓ '+j.entendido+extra,'ok');vib([20,40,20]);return;}
+      if(c.estado==='error')throw new Error(c.error||'Falló la ejecución');
+      if(c.estado==='vencido')break;
+    }
+    throw new Error('El ejecutor de casa no respondió (¿PC apagada?)');
+  }catch(e){vt('✗ '+e.message,'err');vib([80,60,80]);if(e.auth)mostrarVincular();}
+}
+$('#mic').onclick=escuchar;
+$('#escribir').onsubmit=e=>{e.preventDefault();const t=$('#ctxt').value.trim();if(t){$('#ctxt').value='';comandoVoz(t);}};
+
+function mostrarVincular(){$('#vincular').classList.remove('hide');$('#app').classList.add('hide');$('#voz').classList.add('hide');$('#escribir').classList.add('hide');}
+$('#guardar').onclick=async()=>{token=$('#tok').value.trim();LS.set('casa_token',token);$('#vincular').classList.add('hide');$('#app').classList.remove('hide');await cargar();$('#voz').classList.remove('hide');$('#escribir').classList.remove('hide');};
 $('#cfg').onclick=()=>{$('#ajustes').classList.toggle('hide');$('#quien').textContent=token?'Celular vinculado.':'Celular sin vincular.';};
 $('#copiar').onclick=async()=>{try{await navigator.clipboard.writeText(token||'');msg('Código copiado');}catch{prompt('Copiá el código:',token||'');}};
 $('#refrescar').onclick=()=>cargar();
@@ -125,6 +169,11 @@ $('#desvincular').onclick=()=>{if(confirm('¿Desvincular este celular?')){LS.del
 (async()=>{
   if(!token){mostrarVincular();return;}
   await cargar();
+  $('#voz').classList.remove('hide');$('#escribir').classList.remove('hide');
+  const q=new URLSearchParams(location.search);
+  // ?c=texto ejecuta un comando escrito (útil para atajos); ?voz=1 abre escuchando
+  if(q.get('c')){history.replaceState(null,'',location.pathname);comandoVoz(q.get('c'));}
+  else if(q.get('voz')){history.replaceState(null,'',location.pathname);escuchar();}
   // Atajos de voz / accesos directos: ?r=a_comer ejecuta la rutina al abrir
   const r=new URLSearchParams(location.search).get('r');
   if(r){history.replaceState(null,'',location.pathname);correr(r);}
