@@ -1,6 +1,11 @@
 // npm run build  → index.html y assets/ (lo que se publica)      npm run demo → demo.html (un solo archivo, con datos guardados)
 import{build}from"esbuild";import postcss from"postcss";import tailwind from"tailwindcss";import fs from"fs";import path from"path";import crypto from"crypto";
 const DEMO=process.argv.includes("--demo");
+// Si cambió el cálculo hay que subirle la versión: así el servidor puede avisar si quedó con una vieja.
+{const t=fs.readFileSync("src/calculo.js","utf8"),version=t.match(/VERSION="([^"]+)"/)[1],huella=crypto.createHash("sha256").update(t.replace(/VERSION="[^"]+"/,"")).digest("hex").slice(0,16);
+const ant=fs.existsSync("calculo.json")?JSON.parse(fs.readFileSync("calculo.json","utf8")):{};
+if(ant.version===version&&ant.huella!==huella)throw new Error("Cambió src/calculo.js: subile VERSION y volvé a publicarlo también en la función resumen-mes.");
+if(!DEMO)fs.writeFileSync("calculo.json",JSON.stringify({version,huella})+"\n");}
 const F="node_modules/@fontsource-variable/archivo/files/";
 const fuentes=[["archivo-latin-wdth-normal.woff2","U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"]];
 const hash=b=>crypto.createHash("sha256").update(b).digest("hex").slice(0,8);

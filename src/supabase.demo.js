@@ -13,6 +13,7 @@ class Q{
   lt(k,v){this.f.push(r=>k==="date_created"?new Date(r[k])<new Date(v):r[k]<v);return this}
   ilike(k,v){const n=v.replace(/%/g,"").toLowerCase();this.f.push(r=>String(r[k]||"").toLowerCase().includes(n));return this}
   not(){return this} is(){return this}
+  maybeSingle(){this.uno=true;return this}
   order(k,o){this.o=[k,o&&o.ascending];return this} limit(n){this.l=n;return this}
   update(v){this.op="update";this.v=v;return this} upsert(v){this.op="upsert";this.v=v;return this} insert(v){this.op="insert";this.v=v;return this} delete(){this.op="delete";return this}
   then(a,b){return Promise.resolve(this.run()).then(a,b)}
@@ -25,7 +26,8 @@ class Q{
     if(this.o){const[k,asc]=this.o;R=R.slice().sort((a,b)=>(a[k]>b[k]?1:a[k]<b[k]?-1:0)*(asc?1:-1))}
     if(this.l)R=R.slice(0,this.l);
     const al=[...String(this.s||"").matchAll(/(\w+):(raw->>?\w+)/g)];
-    return{data:R.map(r=>{const o={...r};al.forEach(([,n,p])=>{o[n]=val(r,p.replace("->>","->"))});return JSON.parse(JSON.stringify(o))}),error:null};
+    const sal={data:R.map(r=>{const o={...r};al.forEach(([,n,p])=>{o[n]=val(r,p.replace("->>","->"))});return JSON.parse(JSON.stringify(o))}),error:null};
+    if(this.uno)sal.data=sal.data[0]||null;return sal;
   }
 }
 const canal={on(){return canal},subscribe(f){f&&setTimeout(()=>f("SUBSCRIBED"),50);return canal}};

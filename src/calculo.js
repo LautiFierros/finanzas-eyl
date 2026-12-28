@@ -1,4 +1,7 @@
-// Cálculo único del mes: lo usan la vista de celular y la de escritorio, así las dos muestran los mismos números.
+// Cálculo único del mes. Lo usan la app (celular y escritorio) y la función "resumen-mes" de Supabase,
+// que es de donde leen el bot de Telegram y el informe semanal. No hay otra cuenta en ningún otro lado.
+// Si cambia algo acá: subir VERSION, publicar la app y volver a subir este mismo archivo a "resumen-mes".
+export const VERSION="2026-12-27.2";
 
 export const CATEGORIAS={fijo_esencial:"Fijo esencial",super_hogar:"Súper y hogar",variable_evitable:"Delivery y salidas",auto_transporte:"Auto y transporte",salud:"Salud",mascotas:"Mascotas",suscripciones:"Suscripciones",hormiga:"Hormiga",educacion:"Educación",deporte:"Deporte",vacaciones:"Vacaciones",puntual:"Puntual",negocio:"Negocio"};
 export const CUENTAS={personal_pay:"Personal Pay",naranja_x:"NX"};
@@ -99,8 +102,10 @@ export function calcularMes({data,movs,cuotas,pk,hoy}){
   const tiempoReal=totTarjetas-totReintegros+totCuentas+fijosTodos;
   const resumen=suma(data.cards||[],c=>(c.totalResumen||0)-suma(c.deductions||[],d=>d.amount));
   const porResumenes=resumen-totReintegros+totCuentas+fijosTodos;
-  // El resumen es la fuente de verdad, pero recién cuando están cargados (no con uno solo de siete).
-  const usaResumen=resumen>0&&resumen>=totTarjetas*0.8;
+  // El resumen es la fuente de verdad, pero recién cuando el mes terminó y están los de todas las tarjetas que se usaron.
+  const usados=new Set([...conTarjeta.map(m=>m.l4),...cuotas.map(c=>c.last4)].filter(Boolean));
+  const faltanResumenes=(data.cards||[]).filter(c=>!(c.totalResumen>0)&&(c.last4||"").split(/[^0-9A-Z]+/).some(l=>usados.has(l))).map(c=>c.name);
+  const usaResumen=hoy.slice(0,7)>pk&&resumen>0&&faltanResumenes.length===0;
   const gastado=usaResumen?porResumenes:tiempoReal;
   const ingresos=suma(data.incomes||[],i=>i.amount);
 
@@ -131,5 +136,20 @@ export function calcularMes({data,movs,cuotas,pk,hoy}){
   const pendientes=movs.filter(m=>m.asignacion==="pendiente"&&m.aprobado&&!m.ingreso);
   const limite=suma(tarjetas,t=>t.limite);
   return{pareja,conTarjeta,cuentas,reintegros,tarjetas,sinTarjeta,cuotas,totTarjetas,totCuotas,totSinTarjeta,totReintegros,totCuentas,totFijos,totLimpieza,limpiezaPend,totViandas,viandasPend,costoVianda,efectivo,fijosTodos,
-    tiempoReal,resumen,porResumenes,usaResumen,gastado,ingresos,queda:ingresos-gastado,proyeccion,dia,diasMes,esActual,puntuales,categorias,titulares,bbva,sinCategoria,pendientes,limite};
+    tiempoReal,resumen,porResumenes,usaResumen,faltanResumenes,terminado:hoy.slice(0,7)>pk,gastado,ingresos,queda:ingresos-gastado,proyeccion,dia,diasMes,esActual,puntuales,categorias,titulares,bbva,sinCategoria,pendientes,limite};
+}
+
+/* ---------- Lectura de datos: la misma para la app y para el servidor ---------- */
+// Columnas de consumos_personales. Del JSON "raw" se traen solo los datos que hacen falta.
+export const COLS="id,source,source_id,date_created,description,amount,currency_id,categoria,card_last4,card_holder,status,asignacion,motivo,contraparte,inst:raw->installments,tipo:raw->>tipo,dir:raw->>direccion,rl4:raw->>consumo_last4,nota:raw->>nota";
+export const hoyAR=()=>fDia.format(new Date());
+const siguiente=pk=>{const[y,m]=pk.split("-").map(Number);return`${m===12?y+1:y}-${String(m%12+1).padStart(2,"0")}`};
+// El mes corta a las 00:00 de Argentina.
+export const leerMovs=async(sb,pk)=>{const{data,error}=await sb.from("consumos_personales").select(COLS).gte("date_created",`${pk}-01T00:00:00-03:00`).lt("date_created",`${siguiente(pk)}-01T00:00:00-03:00`).order("date_created",{ascending:false});if(error)throw error;return data||[]};
+export const leerCuotas=async(sb,pk)=>{const{data,error}=await sb.from("v_arrastre_cuotas").select("last4,comercio,monto_cuota,cuota_num,cuota_total").eq("mes",pk);if(error)throw error;return(data||[]).map(r=>({last4:r.last4||"",detalle:r.comercio||"",num:r.cuota_num,total:r.cuota_total,monto:Number(r.monto_cuota)||0}))};
+export async function resumenMes(sb,pk,hoy=hoyAR()){
+  const[{data:per,error},filas,cuotas]=await Promise.all([sb.from("periods").select("data").eq("id",pk).maybeSingle(),leerMovs(sb,pk),leerCuotas(sb,pk)]);
+  if(error)throw error;
+  const data=(per&&per.data)||{};
+  return{data,M:calcularMes({data,movs:filas.map(r=>aMovimiento(r,data.dollarRate||0)),cuotas,pk,hoy})};
 }

@@ -1,11 +1,9 @@
 import React,{useState,useEffect,useCallback,useMemo,useRef}from"react";
 import{createRoot}from"react-dom/client";
 import{supabase,BUCKET,TABLE_NAME,I,uid,fmtUSD,fmtARS,reorder,gcalDueUrl,copyShot,hoyLocal,ymd,lunesDelMes,ddmm,semLbl,fmtFecha,MONTHS,DEFAULT_SECTIONS,DEFAULT_TARJETAS_RT,emptyPeriod,templateFromPeriod,findSource,useSupabaseState,useSortable,Card,ST,NI,TI,TA,Badge,PT,Grip,PayStatus,SyncBadge}from"./base.jsx";
-import{aMovimiento,calcularMes,CATEGORIAS}from"./calculo.js";
+import{aMovimiento,calcularMes,leerMovs,leerCuotas,COLS,CATEGORIAS}from"./calculo.js";
 import{Movil}from"./movil.jsx";
 
-// Columnas de consumos_personales. Del JSON "raw" se traen solo los datos que usa la app.
-const COLS="id,source,source_id,date_created,description,amount,currency_id,categoria,card_last4,card_holder,status,asignacion,motivo,contraparte,inst:raw->installments,tipo:raw->>tipo,dir:raw->>direccion,rl4:raw->>consumo_last4,nota:raw->>nota";
 const useEsMovil=()=>{const q="(max-width: 899px)";const[v,setV]=useState(()=>window.matchMedia(q).matches);useEffect(()=>{const m=window.matchMedia(q);const f=()=>setV(m.matches);m.addEventListener("change",f);return()=>m.removeEventListener("change",f)},[]);return v};
 const SIN_MOVS=[];
 
@@ -71,11 +69,7 @@ function App(){
   const[filas,setFilas]=useState({pk:null,rows:[]});
   const loadMovs=useCallback(async()=>{
     try{
-      const[yy,mm]=pk.split("-").map(Number);
-      const sig=`${mm===12?yy+1:yy}-${String(mm%12+1).padStart(2,"0")}`;
-      const{data:rows,error}=await supabase.from("consumos_personales").select(COLS).gte("date_created",`${pk}-01T00:00:00-03:00`).lt("date_created",`${sig}-01T00:00:00-03:00`).order("date_created",{ascending:false});
-      if(error)throw error;
-      setFilas({pk,rows:rows||[]});
+      setFilas({pk,rows:await leerMovs(supabase,pk)});
     }catch(e){console.error("Error cargando movimientos:",e)}
   },[pk]);
   useEffect(()=>{loadMovs()},[loadMovs]);
@@ -105,7 +99,7 @@ function App(){
   const avisar=t=>{setAviso(t);clearTimeout(avisoT.current);avisoT.current=setTimeout(()=>setAviso(""),2400)};
   // Cuotas de compras anteriores que caen en este mes (vista v_arrastre_cuotas)
   const[cuotas,setCuotas]=useState([]);
-  useEffect(()=>{let v=true;setCuotas([]);(async()=>{try{const{data:rows,error}=await supabase.from("v_arrastre_cuotas").select("last4,comercio,monto_cuota,cuota_num,cuota_total").eq("mes",pk);if(error)throw error;if(v)setCuotas((rows||[]).map(r=>({last4:r.last4||"",detalle:r.comercio||"",num:r.cuota_num,total:r.cuota_total,monto:Number(r.monto_cuota)||0})))}catch(e){console.error("Error cargando cuotas:",e)}})();return()=>{v=false}},[pk]);
+  useEffect(()=>{let v=true;setCuotas([]);(async()=>{try{const c=await leerCuotas(supabase,pk);if(v)setCuotas(c)}catch(e){console.error("Error cargando cuotas:",e)}})();return()=>{v=false}},[pk]);
   // Al volver a la app después de un rato, traer lo nuevo
   useEffect(()=>{const f=()=>{if(document.visibilityState==="visible")loadMovs()};document.addEventListener("visibilitychange",f);return()=>document.removeEventListener("visibilitychange",f)},[loadMovs]);
   // Servicios y peajes (nov-2026): datos que dejan sync-servicios y sync-telepase (lun/jue). Solo lectura.
